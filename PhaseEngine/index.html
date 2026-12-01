@@ -1,0 +1,1226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta http-equiv="X-UA-Compatible" content="IE=edge,chrome=1">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0, minimal-ui, shrink-to-fit=no, viewport-fit=cover">
+	<meta name="apple-mobile-web-app-capable" content="yes">
+	<meta name="mobile-web-app-capable" content="yes">
+	<!-- The above 5 meta tags *must* come first in the head; any other head content must come *after* these tags -->
+
+	<link rel="preload" as="fetch" crossorigin href="archive/archive_files.json">
+	<link rel="preload" as="fetch" crossorigin href="PhaseEngine_wasm.js">
+	<link rel="preload" as="fetch" crossorigin href="PhaseEngine.wasm">
+
+	<link rel="icon" type="image/png" href="icon.png">
+	<title>PhaseEngine 1.0.0 — PhaseOS Workstation</title>
+	<style type="text/css">
+		body, div {
+			-webkit-tap-highlight-color: rgba(0,0,0,0);
+			-webkit-touch-callout: none;
+			-webkit-user-select: none;
+			user-select: none;
+		}
+		/* ==========================================================================
+   PhaseOS — Virtual Synth Workstation Desktop & Custom Loader Stylesheet
+   100% Crisp Pixel-Locked PhaseEngine Virtual Window + Dynamic HiDPI Taskbar
+   ========================================================================== */
+:root {
+    --tb-h: clamp(36px, 4.4vh, 44px);
+    --bg-deep: #060910;
+    --bg-panel: #0b111c;
+    --bg-panel-hi: #111b2c;
+    --bg-title: #0d1a2a;
+    --bg-title-act: #0a2d44;
+    --border-dim: #1d354c;
+    --border-cyan: #00aae4;
+    --cyan: #00aae4;
+    --cyan-hi: #6fd0f1;
+    --green: #37d775;
+    --yellow: #ffff66;
+    --coral: #eb7c78;
+    --text: #e6f2f8;
+    --text-dim: #8ca8b8;
+    --mono: "JetBrains Mono", "Fira Code", "Cascadia Code", "Consolas", "Courier New", monospace;
+    --ui: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+*, *::before, *::after {
+    box-sizing: border-box;
+}
+
+html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background: var(--bg-deep);
+    color: var(--text);
+    font-family: var(--mono);
+    overflow: hidden;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+/* ======================== PhaseOS Desktop Wallpapers ======================== */
+#pos-desktop {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: var(--tb-h);
+    overflow: hidden;
+    background-color: #070b13;
+}
+
+#pos-desktop.wp-grid {
+    background:
+        radial-gradient(ellipse at 50% 38%, rgba(0, 170, 228, 0.11) 0%, rgba(7, 11, 19, 0.94) 68%, #05080f 100%),
+        repeating-linear-gradient(0deg, rgba(111, 208, 241, 0.035) 0px, rgba(111, 208, 241, 0.035) 1px, transparent 1px, transparent 24px),
+        repeating-linear-gradient(90deg, rgba(111, 208, 241, 0.035) 0px, rgba(111, 208, 241, 0.035) 1px, transparent 1px, transparent 24px);
+}
+
+#pos-desktop.wp-obsidian {
+    background: radial-gradient(circle at 50% 25%, #111828 0%, #070a10 65%, #040508 100%);
+}
+
+#pos-desktop.wp-teal {
+    background:
+        radial-gradient(ellipse at 30% 20%, rgba(5, 125, 145, 0.24) 0%, rgba(5, 14, 22, 0.95) 60%, #030910 100%),
+        repeating-linear-gradient(45deg, rgba(0, 170, 228, 0.025) 0px, rgba(0, 170, 228, 0.025) 1px, transparent 1px, transparent 20px);
+}
+
+#pos-desktop.wp-crt {
+    background:
+        radial-gradient(ellipse at 50% 45%, rgba(55, 215, 117, 0.08) 0%, rgba(6, 12, 16, 0.96) 65%, #04070a 100%),
+        repeating-linear-gradient(0deg, rgba(0, 255, 180, 0.035) 0px, rgba(0, 255, 180, 0.035) 1px, transparent 1px, transparent 3px);
+}
+
+/* Subtle desktop quick-launch icons (left edge behind windows) */
+#pos-icons {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    z-index: 1;
+}
+
+.pos-desk-icon {
+    width: 74px;
+    padding: 7px 4px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    background: rgba(8, 14, 24, 0.35);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 10px;
+    line-height: 1.2;
+    text-align: center;
+    transition: background 0.12s, border-color 0.12s;
+}
+
+.pos-desk-icon:hover {
+    background: rgba(0, 170, 228, 0.16);
+    border-color: rgba(0, 170, 228, 0.55);
+}
+
+.pos-desk-glyph {
+    width: 28px;
+    height: 28px;
+    border-radius: 5px 0 5px 0;
+    background: linear-gradient(145deg, #10253a, #0a1422);
+    border: 1px solid #2b6080;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--cyan-hi);
+}
+
+.pos-desk-icon img {
+    width: 24px;
+    height: 24px;
+    image-rendering: pixelated;
+}
+
+/* Drag shield prevents WebGL canvas from swallowing mousemove while dragging */
+#pos-drag-shield {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9990;
+    cursor: grabbing;
+}
+
+/* ======================== Virtual Windows ======================== */
+.pos-win {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    background: rgba(9, 13, 21, 0.96);
+    border: 1px solid var(--border-dim);
+    border-radius: 7px 3px 7px 3px;
+    box-shadow: 0 14px 38px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(0, 0, 0, 0.55);
+    overflow: hidden;
+    min-width: 260px;
+}
+
+.pos-win.is-focused {
+    border-color: var(--border-cyan);
+    box-shadow: 0 16px 46px rgba(0, 0, 0, 0.85), 0 0 18px rgba(0, 170, 228, 0.18);
+}
+
+.pos-win.is-minimized {
+    display: none !important;
+}
+
+.pos-win-bar {
+    height: 28px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 0 7px 0 9px;
+    background: linear-gradient(90deg, var(--bg-title) 0%, #09131f 100%);
+    border-bottom: 1px solid #1b364c;
+    cursor: grab;
+    user-select: none;
+}
+
+.pos-win.is-focused .pos-win-bar {
+    background: linear-gradient(90deg, var(--bg-title-act) 0%, #0d2136 65%, #091522 100%);
+    border-bottom-color: rgba(0, 170, 228, 0.55);
+}
+
+.pos-win-bar:active {
+    cursor: grabbing;
+}
+
+.pos-win-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.pos-win-title img {
+    height: 15px;
+    width: auto;
+    display: block;
+}
+
+.pos-win-badge {
+    font-size: 9.5px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 3px;
+    background: rgba(0, 170, 228, 0.15);
+    border: 1px solid rgba(0, 170, 228, 0.4);
+    color: var(--cyan-hi);
+}
+
+.pos-win-ctrls {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+}
+
+.pos-btn-sm {
+    height: 19px;
+    min-width: 21px;
+    padding: 0 6px;
+    border-radius: 4px 0 4px 0;
+    border: 1px solid #2b4a64;
+    background: #102032;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.1s, border-color 0.1s, color 0.1s;
+}
+
+.pos-btn-sm:hover {
+    background: #1b3856;
+    border-color: var(--cyan-hi);
+    color: #fff;
+}
+
+.pos-btn-sm.is-active {
+    background: #0d5a7a;
+    border-color: var(--cyan);
+    color: #fff;
+}
+
+.pos-btn-sm.is-danger:hover {
+    background: #7c2428;
+    border-color: var(--coral);
+}
+
+.pos-win-body {
+    flex: 1 1 auto;
+    position: relative;
+    overflow: auto;
+    background: #070b12;
+}
+
+/* ======================== PhaseEngine Crisp 1:1 Virtual Window ======================== */
+#win-phaseengine .pos-win-body {
+    overflow: hidden;
+    background: #161616;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+#app-container.canvas-app-container {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #161616;
+    overflow: hidden;
+}
+
+#canvas-container.canvas-app-canvas-container {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    line-height: 0;
+}
+
+#canvas.canvas-app-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+    outline: none;
+    border: 0;
+    image-rendering: -moz-crisp-edges;
+    image-rendering: -webkit-crisp-edges;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+}
+
+/* ======================== Companion App Inner Styling ======================== */
+.pos-app-pad {
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: 11px;
+}
+
+.pos-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.pos-row-between {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.pos-card {
+    background: #0a101a;
+    border: 1px solid #1d3247;
+    border-radius: 5px 0 5px 0;
+    padding: 8px 10px;
+}
+
+.pos-label {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--cyan-hi);
+    margin-bottom: 4px;
+    font-weight: 700;
+}
+
+.pos-canvas-box {
+    display: block;
+    width: 100%;
+    background: #02080d;
+    border: 1px solid #174454;
+    border-radius: 4px;
+}
+
+.pos-meter-track {
+    width: 100%;
+    height: 12px;
+    background: #0c1726;
+    border: 1px solid #2b4a64;
+    border-radius: 3px;
+    overflow: hidden;
+    position: relative;
+}
+
+.pos-meter-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #1a668a 0%, #00aae4 65%, #37d775 100%);
+    transition: width 0.08s linear;
+}
+
+.pos-pad-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+}
+
+.pos-chord-pad {
+    padding: 9px 4px;
+    border-radius: 5px 0 5px 0;
+    border: 1px solid #285270;
+    background: linear-gradient(180deg, #13253a 0%, #0b1625 100%);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+    user-select: none;
+    transition: transform 0.05s, background 0.08s, border-color 0.08s;
+}
+
+.pos-chord-pad small {
+    display: block;
+    font-size: 9px;
+    font-weight: 400;
+    color: var(--text-dim);
+    margin-top: 2px;
+}
+
+.pos-chord-pad:hover {
+    border-color: var(--cyan-hi);
+    background: linear-gradient(180deg, #1a3552 0%, #102034 100%);
+}
+
+.pos-chord-pad.is-held {
+    border-color: var(--yellow);
+    background: linear-gradient(180deg, #0b5d7a 0%, #083b52 100%);
+    color: #fff;
+    box-shadow: 0 0 12px rgba(0, 170, 228, 0.35);
+    transform: translateY(1px);
+}
+
+.pos-select, .pos-input {
+    background: #09131f;
+    color: var(--text);
+    border: 1px solid #2a4c68;
+    border-radius: 4px;
+    padding: 3px 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    outline: none;
+}
+
+.pos-select:focus, .pos-input:focus {
+    border-color: var(--cyan);
+}
+
+.pos-log {
+    height: 92px;
+    overflow-y: auto;
+    background: #03070d;
+    border: 1px solid #163044;
+    border-radius: 4px;
+    padding: 5px 7px;
+    font-size: 10px;
+    line-height: 1.45;
+    color: #9ec0d4;
+}
+
+.pos-textarea {
+    width: 100%;
+    height: 220px;
+    resize: none;
+    background: #040810;
+    color: #e6f2f8;
+    border: 1px solid #1d3c54;
+    border-radius: 4px;
+    padding: 8px;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.5;
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+}
+
+.pos-textarea:focus {
+    border-color: var(--cyan);
+}
+
+.pos-recipe-btn {
+    padding: 5px 8px;
+    border-radius: 4px 0 4px 0;
+    border: 1px solid #234660;
+    background: #0d1a2a;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 10px;
+    cursor: pointer;
+    text-align: left;
+}
+
+.pos-recipe-btn:hover {
+    border-color: var(--cyan);
+    background: #142c44;
+}
+
+/* ======================== Crisp Dynamic Responsive Taskbar ======================== */
+#pos-taskbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--tb-h);
+    z-index: 9500;
+    background: linear-gradient(180deg, rgba(14, 24, 38, 0.97) 0%, rgba(7, 11, 18, 0.99) 100%);
+    border-top: 1px solid #1f4c68;
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.65);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: clamp(4px, 0.7vw, 10px);
+    padding: 0 clamp(6px, 0.8vw, 12px);
+    user-select: none;
+}
+
+.pos-tb-left {
+    display: flex;
+    align-items: center;
+    gap: clamp(4px, 0.6vw, 8px);
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow: hidden;
+}
+
+#pos-start-btn {
+    height: calc(var(--tb-h) - 10px);
+    padding: 0 clamp(8px, 0.9vw, 13px);
+    flex-shrink: 0;
+    border-radius: 5px 0 5px 0;
+    border: 1px solid #00aae4;
+    background: linear-gradient(180deg, #0d4b6a 0%, #08293d 100%);
+    color: #fff;
+    font-family: var(--mono);
+    font-size: clamp(10.5px, 0.85vw, 12px);
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    box-shadow: 0 0 10px rgba(0, 170, 228, 0.22);
+    transition: background 0.12s, box-shadow 0.12s;
+}
+
+#pos-start-btn:hover, #pos-start-btn.is-open {
+    background: linear-gradient(180deg, #11648c 0%, #0a3a56 100%);
+    box-shadow: 0 0 14px rgba(0, 170, 228, 0.42);
+}
+
+#pos-start-btn img {
+    width: clamp(14px, 1.3vw, 18px);
+    height: clamp(14px, 1.3vw, 18px);
+    image-rendering: pixelated;
+}
+
+#pos-task-list {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    flex: 1 1 auto;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+#pos-task-list::-webkit-scrollbar {
+    display: none;
+}
+
+.pos-task-pill {
+    height: calc(var(--tb-h) - 12px);
+    padding: 0 clamp(7px, 0.8vw, 11px);
+    max-width: clamp(110px, 14vw, 185px);
+    min-width: 58px;
+    flex: 0 1 auto;
+    border-radius: 4px 0 4px 0;
+    border: 1px solid #223b52;
+    background: rgba(15, 25, 39, 0.85);
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: clamp(10px, 0.8vw, 11.5px);
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: background 0.1s, border-color 0.1s, color 0.1s;
+}
+
+.pos-task-pill:hover {
+    border-color: #3f7a9e;
+    color: #fff;
+    background: #14283d;
+}
+
+.pos-task-pill.is-focused {
+    border-color: var(--cyan);
+    background: linear-gradient(180deg, #133b56 0%, #0c2436 100%);
+    color: #fff;
+    box-shadow: inset 0 -2px 0 var(--cyan);
+}
+
+.pos-task-pill.is-minimized {
+    opacity: 0.65;
+    border-style: dashed;
+}
+
+.pos-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    background: var(--cyan);
+}
+
+.pos-task-pill.is-minimized .pos-dot {
+    background: #5b7286;
+}
+
+.pos-tb-right {
+    display: flex;
+    align-items: center;
+    gap: clamp(4px, 0.55vw, 8px);
+    flex-shrink: 0;
+}
+
+.pos-tb-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px;
+    background: rgba(5, 10, 18, 0.72);
+    border: 1px solid #1d354c;
+    border-radius: 4px;
+}
+
+.pos-scale-btn {
+    height: calc(var(--tb-h) - 16px);
+    padding: 0 clamp(4px, 0.5vw, 7px);
+    border: 1px solid transparent;
+    border-radius: 3px;
+    background: transparent;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: clamp(9.5px, 0.75vw, 11px);
+    font-weight: 700;
+    cursor: pointer;
+    line-height: 1;
+}
+
+.pos-scale-btn:hover {
+    color: #fff;
+    background: rgba(0, 170, 228, 0.18);
+}
+
+.pos-scale-btn.is-active {
+    background: #0c5878;
+    border-color: var(--cyan);
+    color: #fff;
+}
+
+#pos-tb-vu {
+    width: clamp(32px, 3.2vw, 48px);
+    height: calc(var(--tb-h) - 14px);
+    display: block;
+    border-radius: 3px;
+    background: #03080e;
+    border: 1px solid #1b364c;
+}
+
+#pos-tb-audio {
+    height: calc(var(--tb-h) - 12px);
+    padding: 0 clamp(6px, 0.7vw, 10px);
+    border-radius: 4px;
+    border: 1px solid #1f445c;
+    background: #0a1826;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: clamp(9.5px, 0.75vw, 11px);
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+#pos-tb-audio:hover {
+    border-color: var(--cyan);
+    background: #10273c;
+}
+
+.pos-led {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    box-shadow: 0 0 6px var(--green);
+    flex-shrink: 0;
+}
+
+.pos-led.is-warn {
+    background: var(--yellow);
+    box-shadow: 0 0 6px var(--yellow);
+}
+
+.pos-led.is-err {
+    background: var(--coral);
+    box-shadow: 0 0 6px var(--coral);
+}
+
+#pos-tb-panic {
+    height: calc(var(--tb-h) - 12px);
+    padding: 0 clamp(6px, 0.6vw, 9px);
+    border-radius: 4px 0 4px 0;
+    border: 1px solid #8a3438;
+    background: #4d191c;
+    color: #ffd8d8;
+    font-family: var(--mono);
+    font-size: clamp(9.5px, 0.75vw, 11px);
+    font-weight: 700;
+    cursor: pointer;
+}
+
+#pos-tb-panic:hover {
+    background: #7c2428;
+    border-color: var(--coral);
+    color: #fff;
+}
+
+#pos-tb-clock {
+    font-family: var(--mono);
+    font-size: clamp(10px, 0.8vw, 11.5px);
+    font-weight: 700;
+    color: var(--cyan-hi);
+    padding: 0 4px;
+    white-space: nowrap;
+}
+
+@media (max-width: 900px) {
+    .pos-hide-narrow {
+        display: none !important;
+    }
+}
+
+/* ======================== Start Menu ======================== */
+#pos-start-menu {
+    display: none;
+    position: fixed;
+    left: 8px;
+    bottom: calc(var(--tb-h) + 6px);
+    width: min(330px, calc(100vw - 16px));
+    z-index: 9600;
+    background: rgba(8, 13, 22, 0.97);
+    border: 1px solid var(--border-cyan);
+    border-top: 4px solid var(--cyan);
+    border-radius: 7px 3px 7px 3px;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.88), 0 0 22px rgba(0, 170, 228, 0.18);
+    padding: 10px;
+    user-select: none;
+}
+
+#pos-start-menu.is-open {
+    display: block;
+}
+
+.pos-sm-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 8px;
+    margin-bottom: 8px;
+    border-bottom: 1px solid #1b364c;
+}
+
+.pos-sm-header img {
+    height: 20px;
+    width: auto;
+}
+
+.pos-sm-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.pos-sm-item {
+    width: 100%;
+    padding: 7px 9px;
+    border-radius: 5px 0 5px 0;
+    border: 1px solid transparent;
+    background: rgba(15, 25, 39, 0.65);
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: 11px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: pointer;
+    text-align: left;
+}
+
+.pos-sm-item:hover {
+    background: rgba(0, 170, 228, 0.18);
+    border-color: rgba(0, 170, 228, 0.55);
+}
+
+.pos-sm-item span.desc {
+    font-size: 9.5px;
+    color: var(--text-dim);
+}
+
+.pos-sm-footer {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #1b364c;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+/* ======================== Custom PhaseEngine Loader Overlay ======================== */
+#pe-loader-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    background:
+        radial-gradient(ellipse at 50% 42%, rgba(0, 153, 255, 0.12) 0%, rgba(8, 8, 16, 0.96) 62%, #070a10 100%),
+        repeating-linear-gradient(0deg, rgba(255,255,255,0.018) 0px, rgba(255,255,255,0.018) 1px, transparent 1px, transparent 16px),
+        repeating-linear-gradient(90deg, rgba(255,255,255,0.018) 0px, rgba(255,255,255,0.018) 1px, transparent 1px, transparent 16px);
+    transition: opacity 0.28s ease-out;
+}
+
+#pe-loader-overlay.pe-fade-out {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.pe-loader-card {
+    background: rgba(8, 11, 18, 0.94);
+    border: 1px solid #057d91;
+    border-top: 6px solid #00aae4;
+    border-bottom: 4px solid #057d91;
+    border-radius: 8px 3px 8px 3px;
+    padding: 30px 42px 26px 42px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.85), 0 0 24px rgba(0, 170, 228, 0.16);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-width: 360px;
+    max-width: 90vw;
+}
+
+.pe-logo {
+    width: 340px;
+    max-width: 78vw;
+    height: auto;
+    margin-bottom: 14px;
+    filter: drop-shadow(0 0 12px rgba(0, 160, 228, 0.28));
+}
+
+.pe-subtitle {
+    font-size: 11px;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: #6fd0f1;
+    margin-bottom: 18px;
+}
+
+.pe-scope-canvas {
+    width: 320px;
+    max-width: 76vw;
+    height: 44px;
+    background: #01080c;
+    border: 1px solid #185160;
+    border-radius: 5px 0 5px 0;
+    margin-bottom: 16px;
+}
+
+.pe-progress-track {
+    width: 320px;
+    max-width: 76vw;
+    height: 16px;
+    background: #142446;
+    border: 1px solid #cccccc;
+    border-radius: 5px 0 5px 0;
+    overflow: hidden;
+    position: relative;
+    box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.7);
+}
+
+.pe-progress-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, #1e4496 0%, #326494 55%, #00aae4 100%);
+    box-shadow: 0 0 10px rgba(38, 164, 188, 0.55);
+    transition: width 0.08s linear;
+}
+
+.pe-progress-label {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+    font-weight: 700;
+    color: #ffffff;
+    text-shadow: 1px 1px 0 #000;
+    letter-spacing: 0.08em;
+}
+
+.pe-status-row {
+    width: 320px;
+    max-width: 76vw;
+    display: flex;
+    justify-content: space-between;
+    margin-top: 10px;
+    font-size: 10px;
+    color: #8ca8b8;
+}
+
+.pe-status-chip {
+    color: #37d775;
+}
+
+.pe-warning-box {
+    display: none;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 9998;
+    background: rgba(8, 11, 18, 0.97);
+    border: 1px solid #eb7c78;
+    border-top: 6px solid #eb7c78;
+    border-radius: 8px;
+    padding: 24px 32px;
+    max-width: 520px;
+    color: #f0f0f0;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.85);
+}
+
+.pe-warning-box h1 {
+    margin: 0 0 10px 0;
+    font-size: 16px;
+    color: #eb7c78;
+}
+
+.pe-warning-box p {
+    margin: 0;
+    font-size: 12px;
+    line-height: 1.6;
+    color: #b8c8d4;
+}
+
+	</style>
+</head>
+
+<body>
+	<!-- Custom Branded PhaseEngine Loader Overlay -->
+	<div id="pe-loader-overlay">
+		<div class="pe-loader-card">
+			<img class="pe-logo" src="logo_light_150.png" alt="PhaseEngine">
+			<div class="pe-subtitle">PHASEOS · 8-OP FM / MORPH / FILTER / PCM SYNTHESIZER</div>
+			<canvas id="pe-loader-scope" class="pe-scope-canvas" width="320" height="44"></canvas>
+			<div class="pe-progress-track">
+				<div id="pe-progress-fill" class="pe-progress-fill"></div>
+				<div id="pe-progress-label" class="pe-progress-label">INITIALIZING PHASEOS... 0%</div>
+			</div>
+			<div class="pe-status-row">
+				<span id="pe-status-text">Loading WASM Synth Core</span>
+				<span class="pe-status-chip">AudioWorklet · 48 kHz</span>
+			</div>
+		</div>
+	</div>
+
+	<div id="running-from-file-warning" class="pe-warning-box">
+		<h1>Local File Protocol Detected</h1>
+		<p>Open PhaseEngine through a local or remote web server (<code>http://localhost</code> or <code>https://</code>) so the browser can stream the WebAssembly synthesizer core and off-thread AudioWorklet engine.</p>
+	</div>
+	<div id="webgl-not-supported" class="pe-warning-box">
+		<h1>WebGL Not Supported</h1>
+		<p>WebGL is required to render the PhaseEngine interface. Please enable hardware acceleration or try a modern browser.</p>
+	</div>
+
+	<!-- PhaseOS Virtual Desktop -->
+	<div id="pos-desktop" class="wp-grid">
+		<!-- Quick-Launch Desktop Icons -->
+		<div id="pos-icons" aria-label="PhaseOS Applications">
+			<button class="pos-desk-icon" data-launch="phaseengine" title="Focus PhaseEngine Synthesizer">
+				<span class="pos-desk-glyph"><img src="icon.png" alt=""></span>
+				<span>PhaseEngine</span>
+			</button>
+			<button class="pos-desk-icon" data-launch="scope" title="Open PhaseScope Pro (Stereo Oscilloscope &amp; Vectorscope)">
+				<span class="pos-desk-glyph">∿</span>
+				<span>PhaseScope</span>
+			</button>
+			<button class="pos-desk-icon" data-launch="spectrum" title="Open SpectraView RTA &amp; Waterfall">
+				<span class="pos-desk-glyph">▊</span>
+				<span>SpectraView</span>
+			</button>
+			<button class="pos-desk-icon" data-launch="chords" title="Open Chord &amp; Scale Trigger Pad + MIDI Monitor">
+				<span class="pos-desk-glyph">♫</span>
+				<span>Chord Pad</span>
+			</button>
+			<button class="pos-desk-icon" data-launch="audio" title="Open AudioWorklet Engine &amp; Display Settings">
+				<span class="pos-desk-glyph">⚙</span>
+				<span>Audio / OS</span>
+			</button>
+			<button class="pos-desk-icon" data-launch="fmlab" title="Open FM Ratio &amp; Frequency Lab">
+				<span class="pos-desk-glyph">ƒ</span>
+				<span>FM Ratio Lab</span>
+			</button>
+			<button class="pos-desk-icon" data-launch="notes" title="Open PhasePad Session Notes">
+				<span class="pos-desk-glyph">✎</span>
+				<span>PhasePad</span>
+			</button>
+		</div>
+
+		<!-- Main PhaseEngine 1:1 Pixel-Crisp Virtual Window -->
+		<div id="win-phaseengine" class="pos-win is-focused" data-win="phaseengine">
+			<div class="pos-win-bar" data-drag-win="phaseengine" title="Drag to move window · Double-click to center">
+				<div class="pos-win-title">
+					<img src="logo_light_150.png" alt="PhaseEngine">
+					<span id="pos-pe-scale-badge" class="pos-win-badge">1280×720 · 1×</span>
+				</div>
+				<div class="pos-win-ctrls">
+					<button class="pos-btn-sm" data-set-scale="1" title="Crisp 1:1 Native Pixels (1280×720)">1×</button>
+					<button class="pos-btn-sm" data-set-scale="2" title="Crisp 2× Integer Pixels (2560×1440)">2×</button>
+					<button class="pos-btn-sm" data-set-scale="4" title="Crisp 4× Integer Pixels (5120×2880)">4×</button>
+					<button class="pos-btn-sm" data-set-scale="fit" title="Aspect-Locked Fit to Workspace">Fit</button>
+					<button class="pos-btn-sm" data-center-win="phaseengine" title="Center Window">◎</button>
+					<button class="pos-btn-sm" data-min-win="phaseengine" title="Minimize to Taskbar">—</button>
+				</div>
+			</div>
+			<div class="pos-win-body">
+				<div id="app-container" class="canvas-app-container">
+					<div id="canvas-container" class="canvas-app-canvas-container">
+						<canvas id="canvas" class="canvas-app-canvas" tabindex="1" width="1280" height="720"></canvas>
+					</div>
+				</div>
+			</div>
+		</div>
+
+		<!-- Companion PhaseOS Audio Tool Windows are mounted here by phaseos.js -->
+		<div id="pos-windows"></div>
+	</div>
+
+	<div id="pos-drag-shield"></div>
+
+	<!-- PhaseOS Start Menu -->
+	<div id="pos-start-menu" role="menu">
+		<div class="pos-sm-header">
+			<img src="logo_light_150.png" alt="PhaseEngine">
+			<span class="pos-win-badge">PhaseOS 1.0</span>
+		</div>
+		<div class="pos-sm-list">
+			<button class="pos-sm-item" data-launch="phaseengine"><span><strong>PhaseEngine 1.0</strong></span><span class="desc">8-Op FM Synth</span></button>
+			<button class="pos-sm-item" data-launch="scope"><span><strong>PhaseScope Pro</strong></span><span class="desc">Oscilloscope &amp; X-Y</span></button>
+			<button class="pos-sm-item" data-launch="spectrum"><span><strong>SpectraView RTA</strong></span><span class="desc">64-Band + Waterfall</span></button>
+			<button class="pos-sm-item" data-launch="chords"><span><strong>Chord &amp; Scale Pad</strong></span><span class="desc">Poly Pads + MIDI Log</span></button>
+			<button class="pos-sm-item" data-launch="audio"><span><strong>Audio &amp; OS Settings</strong></span><span class="desc">Worklet / Scale / Theme</span></button>
+			<button class="pos-sm-item" data-launch="fmlab"><span><strong>FM Ratio Lab</strong></span><span class="desc">Sidebands &amp; Recipes</span></button>
+			<button class="pos-sm-item" data-launch="notes"><span><strong>PhasePad Notes</strong></span><span class="desc">Persistent Scratchpad</span></button>
+		</div>
+		<div class="pos-sm-footer">
+			<span style="font-size:10px;color:#8ca8b8;">Pixel Scale:</span>
+			<div class="pos-row" style="gap:4px;">
+				<button class="pos-btn-sm" data-set-scale="1">1×</button>
+				<button class="pos-btn-sm" data-set-scale="2">2×</button>
+				<button class="pos-btn-sm" data-set-scale="3">3×</button>
+				<button class="pos-btn-sm" data-set-scale="4">4×</button>
+				<button class="pos-btn-sm" data-set-scale="fit">Fit</button>
+			</div>
+		</div>
+	</div>
+
+	<!-- 100% Crisp Dynamic Responsive PhaseOS Taskbar -->
+	<div id="pos-taskbar" role="toolbar" aria-label="PhaseOS Taskbar">
+		<div class="pos-tb-left">
+			<button id="pos-start-btn" title="Open PhaseOS App Launcher">
+				<img src="icon.png" alt="">
+				<span>PHASE OS</span>
+			</button>
+			<div id="pos-task-list"></div>
+		</div>
+		<div class="pos-tb-right">
+			<div class="pos-tb-group pos-hide-narrow" title="PhaseEngine Virtual Window Crisp Pixel Scale">
+				<button class="pos-scale-btn" data-set-scale="1">1×</button>
+				<button class="pos-scale-btn" data-set-scale="2">2×</button>
+				<button class="pos-scale-btn" data-set-scale="4">4×</button>
+				<button class="pos-scale-btn" data-set-scale="fit">Fit</button>
+			</div>
+			<canvas id="pos-tb-vu" width="48" height="24" title="Live Stereo Master Output VU"></canvas>
+			<button id="pos-tb-audio" title="AudioWorklet Status &amp; Latency Settings">
+				<span id="pos-audio-led" class="pos-led"></span>
+				<span id="pos-audio-txt">AUDIO</span>
+			</button>
+			<button id="pos-tb-panic" title="Silence All Voices (Panic)">!</button>
+			<div id="pos-tb-clock">--:--</div>
+		</div>
+	</div>
+
+	<script>
+		if (typeof globalThis === 'undefined') {
+			window.globalThis = window;
+		}
+		// Animated FM phase-modulation waveform on the loader card
+		(function() {
+			var cv = document.getElementById("pe-loader-scope");
+			if (!cv) return;
+			var ctx = cv.getContext("2d");
+			var t = 0;
+			window.__peLoaderAnim = true;
+			function draw() {
+				if (!window.__peLoaderAnim) return;
+				var w = cv.width, h = cv.height, mid = h * 0.5;
+				ctx.fillStyle = "#01080C";
+				ctx.fillRect(0, 0, w, h);
+				ctx.strokeStyle = "rgba(255,255,255,0.12)";
+				ctx.beginPath();
+				ctx.moveTo(0, mid); ctx.lineTo(w, mid);
+				ctx.stroke();
+				ctx.strokeStyle = "#00FFFF";
+				ctx.lineWidth = 1.5;
+				ctx.beginPath();
+				var modIdx = 1.2 + Math.sin(t * 1.4) * 1.1;
+				for (var x = 0; x < w; x++) {
+					var p = (x / w) * Math.PI * 6.0;
+					var y = Math.sin(p + t * 2.2 + modIdx * Math.sin(p * 2.0 - t * 1.7));
+					var py = mid - y * (h * 0.36);
+					if (x === 0) ctx.moveTo(x, py); else ctx.lineTo(x, py);
+				}
+				ctx.stroke();
+				t += 0.04;
+				requestAnimationFrame(draw);
+			}
+			requestAnimationFrame(draw);
+		})();
+	</script>
+	<script id="engine-loader" type="text/javascript" src="dmloader.js"></script>
+	<script id="phaseos-script" type="text/javascript" src="phaseos.js"></script>
+	<script id="engine-setup" type="text/javascript">
+		// Override Defold ProgressView to drive the custom PhaseEngine loader overlay
+		ProgressView.addProgress = function(canvas) {
+			ProgressView.fill = document.getElementById("pe-progress-fill");
+			ProgressView.label = document.getElementById("pe-progress-label");
+			ProgressView.status = document.getElementById("pe-status-text");
+			ProgressView.overlay = document.getElementById("pe-loader-overlay");
+		};
+		ProgressView.updateProgress = function(percentage) {
+			var pct = Math.max(0, Math.min(100, Math.round(percentage)));
+			if (ProgressView.fill) ProgressView.fill.style.width = pct + "%";
+			if (ProgressView.label) ProgressView.label.textContent = "LOADING PHASEENGINE... " + pct + "%";
+			if (ProgressView.status) {
+				if (pct < 35) ProgressView.status.textContent = "Fetching WASM Synth Core";
+				else if (pct < 80) ProgressView.status.textContent = "Loading Voice Banks & Fonts";
+				else ProgressView.status.textContent = "Booting Off-Thread AudioWorklet";
+			}
+		};
+		ProgressView.removeProgress = function() {
+			window.__peLoaderAnim = false;
+			if (ProgressView.fill) ProgressView.fill.style.width = "100%";
+			if (ProgressView.label) ProgressView.label.textContent = "READY";
+			if (ProgressView.overlay) {
+				ProgressView.overlay.classList.add("pe-fade-out");
+				setTimeout(function() {
+					if (ProgressView.overlay && ProgressView.overlay.parentNode) {
+						ProgressView.overlay.parentNode.removeChild(ProgressView.overlay);
+					}
+					if (window.PhaseOS && window.PhaseOS.onEngineReady) {
+						window.PhaseOS.onEngineReady();
+					}
+				}, 300);
+			}
+		};
+		if (typeof CUSTOM_PARAMETERS !== "undefined") {
+			// Lock Defold's WebGL canvas backing buffer to exact native 1280x720 while PhaseOS controls crisp 1x/2x/4x virtual window sizing!
+			CUSTOM_PARAMETERS.resize_window_callback = function() {
+				var cv = document.getElementById("canvas");
+				if (cv) {
+					if (cv.width !== 1280) cv.width = 1280;
+					if (cv.height !== 720) cv.height = 720;
+				}
+				if (window.PhaseOS && window.PhaseOS.applyLayout) {
+					window.PhaseOS.applyLayout();
+				}
+			};
+			CUSTOM_PARAMETERS.unsupported_webgl_callback = function() {
+				ProgressView.removeProgress();
+				var w = document.getElementById("webgl-not-supported");
+				if (w) w.style.display = "block";
+			};
+			CUSTOM_PARAMETERS.start_error = function(err) {
+				window.__peLoaderAnim = false;
+				if (ProgressView.label) ProgressView.label.textContent = "BOOT ERROR";
+				if (ProgressView.status) ProgressView.status.textContent = String(err || "Engine failed to start");
+			};
+		}
+	</script>
+	<script id="engine-start" type="text/javascript">
+		var runningFromFileWarning = document.getElementById("running-from-file-warning");
+		if (window.location.href.startsWith("file://")) {
+			runningFromFileWarning.style.display = "block";
+			var ov = document.getElementById("pe-loader-overlay");
+			if (ov) ov.style.display = "none";
+		} else {
+			runningFromFileWarning.parentNode.removeChild(runningFromFileWarning);
+			if (window.PhaseOS && window.PhaseOS.init) {
+				window.PhaseOS.init();
+			}
+			EngineLoader.load("canvas", "PhaseEngine");
+		}
+	</script>
+</body>
+</html>
