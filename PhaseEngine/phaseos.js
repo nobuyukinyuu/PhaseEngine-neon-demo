@@ -163,9 +163,15 @@
             var o = state.windows[k];
             if (o && o.el) o.el.classList.toggle("is-focused", k === id);
         });
+        var cv = $("canvas");
         if (id === "phaseengine") {
-            var cv = $("canvas");
             if (cv) cv.focus();
+        } else {
+            if (cv && document.activeElement === cv) cv.blur();
+            if (id === "tracker" && wObj.el) {
+                var trShell = wObj.el.querySelector(".pos-tr-shell");
+                if (trShell) trShell.focus();
+            }
         }
         renderTaskbar();
     }
@@ -332,9 +338,51 @@
         });
     }
 
+    // ======================== External App Plugin Registry (PhaseOS 2.0) ========================
+    var externalApps = {};
+    var externalAppOrder = [];
+
+    function registerApp(def) {
+        if (!def || !def.id) return;
+        externalApps[def.id] = def;
+        if (externalAppOrder.indexOf(def.id) < 0) externalAppOrder.push(def.id);
+    }
+
+    function resizeWindow(id, w, h) {
+        var wObj = state.windows[id];
+        if (!wObj || !wObj.el || id === "phaseengine") return;
+        var dr = desktopRect();
+        wObj.w = Math.max(wObj.minW || 340, Math.min(dr.width - 8, Math.round(w)));
+        wObj.h = Math.max(wObj.minH || 180, Math.min(dr.height - 8, Math.round(h)));
+        var p = clampWinPos(wObj, wObj.x, wObj.y);
+        wObj.x = p.x; wObj.y = p.y;
+        applyWinStyle(wObj);
+        if (typeof wObj.onResize === "function") wObj.onResize(wObj.w, wObj.h);
+    }
+
+    function toggleMaximizeWindow(id) {
+        var wObj = state.windows[id];
+        if (!wObj || !wObj.el || id === "phaseengine") return;
+        var dr = desktopRect();
+        if (wObj.maximized && wObj.prevRect) {
+            wObj.x = wObj.prevRect.x; wObj.y = wObj.prevRect.y;
+            wObj.w = wObj.prevRect.w; wObj.h = wObj.prevRect.h;
+            wObj.maximized = false;
+        } else {
+            wObj.prevRect = { x: wObj.x, y: wObj.y, w: wObj.w, h: wObj.h };
+            wObj.x = 6; wObj.y = 6;
+            wObj.w = Math.max(360, Math.floor(dr.width - 12));
+            wObj.h = Math.max(240, Math.floor(dr.height - 12));
+            wObj.maximized = true;
+        }
+        applyWinStyle(wObj);
+        if (typeof wObj.onResize === "function") wObj.onResize(wObj.w, wObj.h);
+    }
+
     // ======================== Window Creation Helper ========================
-    function openCompanionApp(id) {
+    function openCompanionApp(id, opts) {
         toggleStartMenu(false);
+        toggleWorkspaceMenu(false);
         if (id === "phaseengine") {
             focusWindow("phaseengine");
             return;
@@ -342,38 +390,47 @@
         var existing = state.windows[id];
         if (existing && existing.open && existing.el) {
             focusWindow(id);
+            if (opts && typeof existing.onMessage === "function") {
+                try { existing.onMessage(opts); } catch (e) {}
+            }
             return;
         }
 
         var defs = {
-            scope:    { title: "PhaseScope Pro — Stereo Scope & Vectorscope", shortTitle: "PhaseScope", w: 504, h: 372, build: buildScopeApp },
-            spectrum: { title: "SpectraView RTA & Waterfall",                 shortTitle: "SpectraView", w: 504, h: 364, build: buildSpectrumApp },
+            scope:    { title: "PhaseScope Pro — Stereo Scope & Vectorscope", shortTitle: "PhaseScope", w: 504, h: 372, minW: 280, minH: 260, resizable: true, build: buildScopeApp },
+            spectrum: { title: "SpectraView RTA & Waterfall",                 shortTitle: "SpectraView", w: 504, h: 364, minW: 340, minH: 240, resizable: true, build: buildSpectrumApp },
             chords:   { title: "Chord & Scale Pad + MIDI Monitor",            shortTitle: "Chord Pad",   w: 468, h: 446, build: buildChordsApp },
             audio:    { title: "AudioWorklet Engine & PhaseOS Setup",         shortTitle: "Audio / OS",  w: 452, h: 506, build: buildAudioSettingsApp },
             fmlab:    { title: "FM Ratio & Sideband Lab",                     shortTitle: "FM Ratio Lab",w: 472, h: 468, build: buildFmLabApp },
             notes:    { title: "PhasePad — Patch & Session Notes",            shortTitle: "PhasePad",    w: 420, h: 356, build: buildNotesApp }
         };
-        var def = defs[id];
+        var def = defs[id] || externalApps[id];
         if (!def) return;
 
         var dr = desktopRect();
         var openCount = Object.keys(state.windows).filter(function (k) { return state.windows[k].open; }).length;
-        var sx = Math.min(Math.max(16, dr.width - def.w - 24 - ((openCount * 22) % 120)), Math.max(16, dr.width - def.w - 16));
-        var sy = Math.min(Math.max(16, 20 + ((openCount * 26) % 140)), Math.max(16, dr.height - def.h - 16));
+        var winW = Math.min(def.w, Math.max(320, dr.width - 16));
+        var winH = Math.min(def.h, Math.max(220, dr.height - 16));
+        var sx = Math.min(Math.max(16, dr.width - winW - 24 - ((openCount * 22) % 120)), Math.max(16, dr.width - winW - 16));
+        var sy = Math.min(Math.max(12, 16 + ((openCount * 24) % 110)), Math.max(12, dr.height - winH - 12));
 
         var el = document.createElement("div");
         el.className = "pos-win";
         el.id = "win-" + id;
         el.setAttribute("data-win", id);
+        var maxBtnHtml = def.resizable ? '<button class="pos-btn-sm" data-max-win="' + id + '" title="Maximize / Restore">□</button>' : '';
+        var gripHtml = def.resizable ? '<div class="pos-win-resize" data-resize-win="' + id + '" title="Drag to resize"></div>' : '';
         el.innerHTML =
             '<div class="pos-win-bar" data-drag-win="' + id + '">' +
                 '<div class="pos-win-title"><span>' + def.title + '</span></div>' +
                 '<div class="pos-win-ctrls">' +
+                    maxBtnHtml +
                     '<button class="pos-btn-sm" data-min-win="' + id + '" title="Minimize">—</button>' +
                     '<button class="pos-btn-sm is-danger" data-close-win="' + id + '" title="Close">×</button>' +
                 '</div>' +
             '</div>' +
-            '<div class="pos-win-body"></div>';
+            '<div class="pos-win-body"></div>' +
+            gripHtml;
 
         $("pos-windows").appendChild(el);
 
@@ -384,28 +441,46 @@
             el: el,
             x: Math.round(sx),
             y: Math.round(sy),
-            w: def.w,
-            h: def.h,
+            w: Math.round(winW),
+            h: Math.round(winH),
+            minW: def.minW || 340,
+            minH: def.minH || 200,
+            resizable: !!def.resizable,
+            maximized: false,
+            prevRect: null,
             minimized: false,
             open: true,
             closable: true,
             onFrame: null,
-            onClose: null
+            onResize: null,
+            onClose: null,
+            onMessage: null
         };
         var clamped = clampWinPos(wObj, wObj.x, wObj.y);
         wObj.x = clamped.x; wObj.y = clamped.y;
         applyWinStyle(wObj);
         state.windows[id] = wObj;
 
-        wObj.onFrame = def.build(el.querySelector(".pos-win-body"), wObj) || null;
+        var hooks = def.build(el.querySelector(".pos-win-body"), wObj);
+        if (typeof hooks === "function") {
+            wObj.onFrame = hooks;
+        } else if (hooks && typeof hooks === "object") {
+            wObj.onFrame = hooks.onFrame || null;
+            wObj.onResize = hooks.onResize || null;
+            wObj.onClose = hooks.onClose || null;
+            wObj.onMessage = hooks.onMessage || null;
+        }
         focusWindow(id);
+        if (opts && typeof wObj.onMessage === "function") {
+            try { wObj.onMessage(opts); } catch (e) {}
+        }
     }
 
     // ======================== App 1: PhaseScope Pro (True Stereo Scope & M/S Goniometer) ========================
-    function buildScopeApp(body) {
+    function buildScopeApp(body, wObj) {
         body.innerHTML =
             '<div class="pos-app-pad">' +
-                '<div class="pos-row-between" style="margin-bottom:4px;">' +
+                '<div class="pos-row-between" style="margin-bottom:4px;flex-wrap:wrap;gap:4px;">' +
                     '<div class="pos-row" style="gap:4px;">' +
                         '<button id="sc-tb" class="pos-btn-sm" title="Cycle Oscilloscope Timebase">10ms</button>' +
                         '<button id="sc-split" class="pos-btn-sm" title="Overlay vs L/R Split">Overlay</button>' +
@@ -418,9 +493,9 @@
                         '<span id="sc-st-badge" class="pos-win-badge">IDLE</span>' +
                     '</div>' +
                 '</div>' +
-                '<div class="pos-row" style="flex-wrap:nowrap;gap:6px;">' +
-                    '<canvas id="sc-wave" class="pos-canvas-box" width="302" height="202" style="width:302px;height:202px;"></canvas>' +
-                    '<canvas id="sc-xy" class="pos-canvas-box" width="174" height="202" style="width:174px;height:202px;"></canvas>' +
+                '<div class="pos-scope-canvases">' +
+                    '<canvas id="sc-wave" class="pos-canvas-box" width="302" height="202" style="flex:1;min-width:0;height:202px;"></canvas>' +
+                    '<canvas id="sc-xy" class="pos-canvas-box" width="174" height="202" style="width:174px;height:202px;flex:0 0 auto;"></canvas>' +
                 '</div>' +
                 '<div class="pos-row-between" style="margin-top:5px;gap:8px;font-size:10px;color:#8ca8b8;">' +
                     '<span id="sc-peak-l" style="min-width:68px;">L: -inf dB</span>' +
@@ -535,7 +610,12 @@
         var plEl = body.querySelector("#sc-peak-l");
         var prEl = body.querySelector("#sc-peak-r");
 
-        return function () {
+        function updateCompact(w) {
+            if (wObj && wObj.el) wObj.el.classList.toggle("is-compact", (w || wObj.w) < 440);
+        }
+        updateCompact(wObj ? wObj.w : 504);
+
+        var onFrame = function () {
             var audio = window.PhaseOSAudio;
             var es = audio && audio.getEngineState ? audio.getEngineState() : null;
             if (es) {
@@ -701,6 +781,7 @@
             plEl.textContent = "L: " + (pkL > 1e-5 ? (20 * Math.log10(pkL)).toFixed(1) + " dB" : "-inf dB");
             prEl.textContent = "R: " + (pkR > 1e-5 ? (20 * Math.log10(pkR)).toFixed(1) + " dB" : "-inf dB");
         };
+        return { onFrame: onFrame, onResize: updateCompact };
     }
 
     // ======================== App 2: SpectraView RTA + Waterfall ========================
@@ -1744,13 +1825,19 @@
             var t = ev.target;
             var launch = t.closest && t.closest("[data-launch]");
             if (launch) {
-                openCompanionApp(launch.getAttribute("data-launch"));
+                var lTab = launch.getAttribute("data-launch-tab");
+                openCompanionApp(launch.getAttribute("data-launch"), lTab ? { tab: lTab } : null);
                 return;
             }
             var scaleBtn = t.closest && t.closest("[data-set-scale]");
             if (scaleBtn) {
                 setScale(scaleBtn.getAttribute("data-set-scale"));
                 toggleStartMenu(false);
+                return;
+            }
+            var maxBtn = t.closest && t.closest("[data-max-win]");
+            if (maxBtn) {
+                toggleMaximizeWindow(maxBtn.getAttribute("data-max-win"));
                 return;
             }
             var minBtn = t.closest && t.closest("[data-min-win]");
@@ -1768,8 +1855,17 @@
                 centerWindow(centerBtn.getAttribute("data-center-win"));
                 return;
             }
+            var wsBtn = t.closest && t.closest("[data-ws-preset]");
+            if (wsBtn) {
+                applyWorkspace(wsBtn.getAttribute("data-ws-preset"));
+                toggleWorkspaceMenu(false);
+                return;
+            }
             if (state.startOpen && !t.closest("#pos-start-menu") && !t.closest("#pos-start-btn")) {
                 toggleStartMenu(false);
+            }
+            if (state.wsOpen && !t.closest("#pos-ws-menu") && !t.closest("#pos-ws-btn")) {
+                toggleWorkspaceMenu(false);
             }
         });
 
@@ -1779,12 +1875,32 @@
                 var wid = winEl.getAttribute("data-win");
                 if (wid) focusWindow(wid);
             }
+            var grip = ev.target.closest && ev.target.closest("[data-resize-win]");
+            if (grip) {
+                var rId = grip.getAttribute("data-resize-win");
+                var rwObj = state.windows[rId];
+                if (!rwObj) return;
+                rwObj.maximized = false;
+                state.drag = {
+                    mode: "resize",
+                    id: rId,
+                    startX: ev.clientX,
+                    startY: ev.clientY,
+                    origW: rwObj.w,
+                    origH: rwObj.h
+                };
+                if (shield) shield.style.display = "block";
+                ev.preventDefault();
+                return;
+            }
             var bar = ev.target.closest && ev.target.closest("[data-drag-win]");
             if (bar && !ev.target.closest("button")) {
                 var dragId = bar.getAttribute("data-drag-win");
                 var wObj = state.windows[dragId];
                 if (!wObj) return;
+                wObj.maximized = false;
                 state.drag = {
+                    mode: "move",
                     id: dragId,
                     startX: ev.clientX,
                     startY: ev.clientY,
@@ -1799,7 +1915,10 @@
         document.addEventListener("dblclick", function (ev) {
             var bar = ev.target.closest && ev.target.closest("[data-drag-win]");
             if (bar && !ev.target.closest("button")) {
-                centerWindow(bar.getAttribute("data-drag-win"));
+                var id = bar.getAttribute("data-drag-win");
+                var wObj = state.windows[id];
+                if (wObj && wObj.resizable) toggleMaximizeWindow(id);
+                else centerWindow(id);
             }
         });
 
@@ -1809,10 +1928,14 @@
             if (!wObj) return;
             var dx = ev.clientX - state.drag.startX;
             var dy = ev.clientY - state.drag.startY;
-            var p = clampWinPos(wObj, state.drag.origX + dx, state.drag.origY + dy);
-            wObj.x = p.x;
-            wObj.y = p.y;
-            applyWinStyle(wObj);
+            if (state.drag.mode === "resize") {
+                resizeWindow(state.drag.id, state.drag.origW + dx, state.drag.origH + dy);
+            } else {
+                var p = clampWinPos(wObj, state.drag.origX + dx, state.drag.origY + dy);
+                wObj.x = p.x;
+                wObj.y = p.y;
+                applyWinStyle(wObj);
+            }
         });
 
         function endDrag() {
@@ -1825,6 +1948,12 @@
 
         var startBtn = $("pos-start-btn");
         if (startBtn) startBtn.addEventListener("click", function () { toggleStartMenu(); });
+
+        var wsOpenBtn = $("pos-ws-btn");
+        if (wsOpenBtn) wsOpenBtn.addEventListener("click", function () { toggleWorkspaceMenu(); });
+
+        var npBtn = $("pos-tb-nowplaying");
+        if (npBtn) npBtn.addEventListener("click", function () { openCompanionApp(npBtn.getAttribute("data-np-app") || "player"); });
 
         var tbAudio = $("pos-tb-audio");
         if (tbAudio) {
@@ -1845,22 +1974,329 @@
         if (tbPanic) {
             tbPanic.addEventListener("click", function () {
                 releaseHeldChord();
+                if (window.PhaseTrackerEngine && window.PhaseTrackerEngine.stop) window.PhaseTrackerEngine.stop();
                 if (window.PhaseOSAudio && window.PhaseOSAudio.panic) window.PhaseOSAudio.panic();
             });
+        }
+
+        // Universal PhaseOS 2.0 Drag-and-Drop Overlay & Smart File Router
+        var dragDepth = 0;
+        var dropOv = $("pos-drop-overlay");
+        window.addEventListener("dragenter", function (ev) {
+            if (ev.dataTransfer && ev.dataTransfer.types && ev.dataTransfer.types.indexOf("Files") >= 0) {
+                dragDepth++;
+                if (dropOv) dropOv.classList.add("is-active");
+            }
+        });
+        window.addEventListener("dragover", function (ev) {
+            if (ev.dataTransfer && ev.dataTransfer.types && ev.dataTransfer.types.indexOf("Files") >= 0) {
+                ev.preventDefault();
+                ev.dataTransfer.dropEffect = "copy";
+            }
+        });
+        window.addEventListener("dragleave", function () {
+            dragDepth = Math.max(0, dragDepth - 1);
+            if (dragDepth === 0 && dropOv) dropOv.classList.remove("is-active");
+        });
+        window.addEventListener("drop", function (ev) {
+            dragDepth = 0;
+            if (dropOv) dropOv.classList.remove("is-active");
+            if (!ev.dataTransfer || !ev.dataTransfer.files || !ev.dataTransfer.files.length) return;
+            ev.preventDefault();
+            var winEl = ev.target && ev.target.closest && ev.target.closest(".pos-win");
+            var targetId = winEl ? winEl.getAttribute("data-win") : state.focusedId;
+            routeDroppedFiles(Array.from(ev.dataTransfer.files), targetId);
+        });
+
+        function fitWinToDesktop(o) {
+            if (!o || !o.open || !o.el || o.id === "phaseengine") return;
+            var dr = desktopRect();
+            var maxW = Math.max(o.minW || 280, Math.floor(dr.width - 16));
+            var maxH = Math.max(o.minH || 180, Math.floor(dr.height - 16));
+            if (o.w > maxW) o.w = maxW;
+            if (o.h > maxH) o.h = maxH;
+            var maxX = Math.max(8, Math.floor(dr.width - o.w - 8));
+            var maxY = Math.max(8, Math.floor(dr.height - o.h - 8));
+            o.x = Math.max(8, Math.min(o.x, maxX));
+            o.y = Math.max(8, Math.min(o.y, maxY));
+            applyWinStyle(o);
+            if (typeof o.onResize === "function") o.onResize(o.w, o.h);
         }
 
         window.addEventListener("resize", function () {
             applyPhaseEngineScale(state.scale === "fit");
             Object.keys(state.windows).forEach(function (id) {
                 if (id === "phaseengine") return;
-                var o = state.windows[id];
-                if (o && o.open && o.el) {
-                    var p = clampWinPos(o, o.x, o.y);
-                    o.x = p.x; o.y = p.y;
-                    applyWinStyle(o);
+                fitWinToDesktop(state.windows[id]);
+            });
+        });
+    }
+
+    // ======================== PhaseOS 2.0 Launchers, Workspaces, Drop Router & Toasts ========================
+    function toggleWorkspaceMenu(force) {
+        state.wsOpen = (typeof force === "boolean") ? force : !state.wsOpen;
+        var m = $("pos-ws-menu");
+        var b = $("pos-ws-btn");
+        if (m) m.classList.toggle("is-open", state.wsOpen);
+        if (b) b.classList.toggle("is-open", state.wsOpen);
+    }
+
+    function showToast(msg, kind) {
+        var stack = $("pos-toast-stack");
+        if (!stack) return;
+        var el = document.createElement("div");
+        el.className = "pos-toast" + (kind === "warn" ? " is-warn" : "");
+        el.textContent = String(msg || "");
+        stack.appendChild(el);
+        setTimeout(function () {
+            el.style.opacity = "0";
+            el.style.transition = "opacity 0.25s";
+            setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 260);
+        }, 3200);
+    }
+
+    function setNowPlaying(info) {
+        var btn = $("pos-tb-nowplaying");
+        var txt = $("pos-tb-np-txt");
+        if (!btn || !txt) return;
+        if (!info || info.active === false) {
+            btn.hidden = true;
+            return;
+        }
+        btn.hidden = false;
+        btn.setAttribute("data-np-app", info.app || "player");
+        var prefix = info.sub ? (info.sub + " · ") : (info.time ? (info.time + " · ") : "");
+        txt.textContent = prefix + String(info.title || "Playing");
+    }
+
+    function routeDroppedFiles(files, targetWinId) {
+        var F = window.PhaseFormats;
+        var E = window.PhaseTrackerEngine;
+        files.forEach(function (file, idx) {
+            var ext = String(file.name || "").split(".").pop().toLowerCase();
+            file.arrayBuffer().then(function (ab) {
+                var u8 = new Uint8Array(ab);
+                if (ext === "phv" || ext === "phproj" || ext === "syx" || ext === "opm" || ext === "bti" || ext === "btb") {
+                    if (window.PhaseOSAudio && window.PhaseOSAudio.injectPendingFile) {
+                        window.PhaseOSAudio.injectPendingFile(file.name, u8);
+                        focusWindow("phaseengine");
+                        showToast("Loaded " + file.name + " into PhaseEngine!");
+                    }
+                } else if (ext === "wav" || ext === "raw") {
+                    if ((targetWinId === "waveforge" && window.PhaseWaveForge) || targetWinId === "tracker") {
+                        var ensure = (window.PhaseOSAudio && window.PhaseOSAudio.ensureAudioContext)
+                            ? window.PhaseOSAudio.ensureAudioContext()
+                            : Promise.resolve(window.PhaseOSAudio && window.PhaseOSAudio.getAudioGraph ? window.PhaseOSAudio.getAudioGraph() : null);
+                        ensure.then(function (graph) {
+                            if (graph && graph.ctx) {
+                                return graph.ctx.decodeAudioData(ab.slice(0)).then(function (dec) {
+                                    var ch0 = new Float32Array(dec.getChannelData(0));
+                                    if (targetWinId === "tracker") {
+                                        openCompanionApp("tracker", { tab: "samples", importWav: { name: file.name.replace(/\.\w+$/, ""), samples: ch0, sampleRate: dec.sampleRate || 48000 } });
+                                        showToast("Imported " + file.name + " -> Global Sample Bank!");
+                                    } else {
+                                        window.PhaseWaveForge.sliceFloat32(ch0, file.name.replace(/\.\w+$/, ""));
+                                    }
+                                });
+                            }
+                        }).catch(function (err) {
+                            showToast("Could not decode WAV: " + String(err), "warn");
+                        });
+                    } else if (window.PhaseOSAudio && window.PhaseOSAudio.injectPendingFile) {
+                        window.PhaseOSAudio.injectPendingFile(file.name, u8);
+                        focusWindow("phaseengine");
+                        showToast("Loaded PCM WAV '" + file.name + "' into PhaseEngine (drop on Tracker or WaveForge!)");
+                    }
+                } else if (ext === "phtrk" || ext === "vgm" || ext === "vgz" || ext === "mid" || ext === "midi" || ext === "smf" || (F && F.isOpenMptExt(ext))) {
+                    if (E) {
+                        E.addPlaylistFile(file.name, u8, idx === 0).then(function () {
+                            if (targetWinId === "tracker") {
+                                openCompanionApp("tracker");
+                            } else {
+                                openCompanionApp("player");
+                            }
+                            showToast("Playing " + file.name + " [" + ext.toUpperCase() + "]");
+                        }).catch(function (err) {
+                            showToast("Could not load " + file.name + ": " + String(err), "warn");
+                        });
+                    }
+                } else {
+                    showToast("Unsupported file: " + file.name, "warn");
                 }
             });
         });
+    }
+
+    function applyWorkspace(preset) {
+        var dr = desktopRect();
+        var railW = 90;
+        var closeAllCompanions = function () {
+            Object.keys(state.windows).forEach(function (id) {
+                if (id !== "phaseengine" && state.windows[id].open) closeWindow(id);
+            });
+        };
+        if (preset === "default" || preset === "clear") {
+            closeAllCompanions();
+            setScale(dr.width >= 1310 && dr.height >= 770 ? "1" : "fit");
+            focusWindow("phaseengine");
+            showToast("Workspace: Default Synth");
+            return;
+        }
+        if (preset === "tracker") {
+            closeAllCompanions();
+            minimizeWindow("phaseengine");
+            openCompanionApp("tracker");
+            openCompanionApp("scope");
+            var tw = state.windows.tracker, sw = state.windows.scope;
+            var scopeW = dr.width >= 1360 ? 320 : 284;
+            var trkW = Math.max(680, dr.width - railW - scopeW - 18);
+            if (tw) { tw.x = railW; tw.y = 8; resizeWindow("tracker", trkW, Math.max(430, dr.height - 16)); }
+            if (sw) { sw.x = Math.min(dr.width - scopeW - 6, railW + trkW + 8); sw.y = 8; resizeWindow("scope", scopeW, Math.min(390, dr.height - 16)); }
+            focusWindow("tracker");
+            showToast("Workspace: PhaseTracker Studio");
+        } else if (preset === "tracker_synth") {
+            closeAllCompanions();
+            setScale("fit");
+            var peW = state.windows.phaseengine;
+            openCompanionApp("tracker");
+            var tw2 = state.windows.tracker;
+            var availW = dr.width - railW - 18;
+            var leftW = Math.max(480, Math.floor(availW * 0.46));
+            var leftCw = Math.max(320, leftW - 2);
+            var leftCh = Math.min(dr.height - TITLE_H - 22, Math.max(180, Math.round(leftCw * (BASE_H / BASE_W))));
+            var leftH = leftCh + TITLE_H + 2;
+            if (peW) {
+                peW.minimized = false;
+                if (peW.el) peW.el.classList.remove("is-minimized");
+                var appC2 = $("app-container");
+                if (appC2) {
+                    appC2.style.width = leftCw + "px";
+                    appC2.style.height = leftCh + "px";
+                }
+                var badge2 = $("pos-pe-scale-badge");
+                if (badge2) badge2.textContent = leftCw + "×" + leftCh + " · Split";
+                peW.x = railW; peW.y = Math.max(8, Math.floor((dr.height - leftH) * 0.5));
+                peW.w = leftW; peW.h = leftH;
+                applyWinStyle(peW);
+            }
+            if (tw2) {
+                var rX = railW + leftW + 8;
+                var rW = Math.max(540, dr.width - rX - 8);
+                tw2.x = rX; tw2.y = 8;
+                resizeWindow("tracker", rW, Math.max(430, dr.height - 16));
+            }
+            focusWindow("tracker");
+            renderTaskbar();
+            showToast("Workspace: Tracker + Voice Synth Split");
+        } else if (preset === "jukebox") {
+            closeAllCompanions();
+            minimizeWindow("phaseengine");
+            openCompanionApp("player");
+            openCompanionApp("scope");
+            openCompanionApp("spectrum");
+            var pw = state.windows.player, sc = state.windows.scope, sp = state.windows.spectrum;
+            var plW = Math.min(500, Math.max(440, Math.floor((dr.width - railW - 22) * 0.48)));
+            var rightX = railW + plW + 10;
+            var rightW = Math.max(340, Math.min(520, dr.width - rightX - 10));
+            var availH = Math.max(480, dr.height - 20);
+            var topH = Math.min(368, Math.floor((availH - 8) * 0.50));
+            var botH = Math.min(364, availH - topH - 8);
+            if (pw) { pw.x = railW; pw.y = 10; resizeWindow("player", plW, Math.min(550, availH)); }
+            if (sc) { sc.x = rightX; sc.y = 10; resizeWindow("scope", rightW, topH); }
+            if (sp) { sp.x = rightX; sp.y = 10 + topH + 8; resizeWindow("spectrum", rightW, botH); }
+            focusWindow("player");
+            showToast("Workspace: Hi-Fi Jukebox");
+        } else if (preset === "wavetable") {
+            closeAllCompanions();
+            setScale("fit");
+            openCompanionApp("waveforge");
+            openCompanionApp("patchlab");
+            var wf = state.windows.waveforge, pl = state.windows.patchlab;
+            var gap = 10;
+            var totalW = dr.width - railW - 12;
+            var wfW = Math.min(640, Math.max(540, Math.floor((totalW - gap) * 0.54)));
+            var plLabW = Math.min(540, Math.max(460, totalW - wfW - gap));
+            var hBoth = Math.min(440, dr.height - 24);
+            if (wf) { wf.x = railW; wf.y = 14; resizeWindow("waveforge", wfW, hBoth); }
+            if (pl) { pl.x = Math.min(dr.width - plLabW - 8, railW + wfW + gap); pl.y = 14; resizeWindow("patchlab", plLabW, hBoth); }
+            focusWindow("waveforge");
+            showToast("Workspace: Wavetable & PatchLab");
+        }
+    }
+
+    function populateLaunchersFromRegistry() {
+        var icons = $("pos-icons");
+        var pinned = $("pos-tb-pinned");
+        var smLeft = $("pos-sm-col-left");
+        var smRight = $("pos-sm-col-right");
+
+        var catalog = [
+            { id: "phaseengine", shortTitle: "PhaseEngine", title: "PhaseEngine 1.0", desc: "8-Op FM / Morph / PCM Synth", category: "Core Synth", col: "left", img: "icon.png", pinned: true },
+            { id: "scope",       shortTitle: "PhaseScope",  title: "PhaseScope Pro",  desc: "Oscilloscope & Goniometer",   category: "Analysis & Utility", col: "right", glyph: "∿" },
+            { id: "spectrum",    shortTitle: "SpectraView", title: "SpectraView RTA", desc: "64-Band + Waterfall",         category: "Analysis & Utility", col: "right", glyph: "▊" },
+            { id: "chords",      shortTitle: "Chord Pad",   title: "Chord & Scale Pad", desc: "Poly Pads + MIDI Log",      category: "Sequencing & Playback", col: "left", glyph: "♫" },
+            { id: "fmlab",       shortTitle: "FM Ratio Lab",title: "FM Ratio Lab",    desc: "Bessel Sidebands & Recipes",  category: "Sound Design", col: "right", glyph: "ƒ" },
+            { id: "audio",       shortTitle: "Audio / OS",  title: "Audio & OS Settings", desc: "Worklet / Scale / Theme", category: "Analysis & Utility", col: "right", glyph: "⚙" },
+            { id: "notes",       shortTitle: "PhasePad",    title: "PhasePad Notes",  desc: "Patch & Session Notes",       category: "Analysis & Utility", col: "right", glyph: "✎" }
+        ];
+
+        // Splice registered flagship apps right at the top of their categories!
+        externalAppOrder.forEach(function (id) {
+            var d = externalApps[id];
+            if (d) catalog.splice(1, 0, d);
+        });
+
+        if (icons) {
+            icons.innerHTML = catalog.map(function (a) {
+                var gl = a.img ? '<img src="' + a.img + '" alt="">' : escHtml(a.glyph || "◆");
+                var colStyle = a.accent ? (' style="color:' + a.accent + ';"') : "";
+                return '<button class="pos-desk-icon" data-launch="' + a.id + '" title="' + escHtml(a.title) + '">' +
+                    '<span class="pos-desk-glyph"' + colStyle + '>' + gl + '</span>' +
+                    '<span>' + escHtml(a.shortTitle) + '</span></button>';
+            }).join("");
+        }
+
+        if (pinned) {
+            pinned.innerHTML = catalog.filter(function (a) { return a.pinned; }).map(function (a) {
+                var gl = a.img ? '<img src="' + a.img + '" alt="">' : escHtml(a.glyph || "◆");
+                var colStyle = a.accent ? (' style="color:' + a.accent + ';"') : "";
+                return '<button class="pos-pin-btn" data-launch="' + a.id + '" title="' + escHtml(a.title) + '"' + colStyle + '>' + gl + '</button>';
+            }).join("");
+        }
+
+        if (smLeft && smRight) {
+            var trackerSubStrip =
+                '<div class="pos-sm-substrip">' +
+                    '<button class="pos-micro-btn" data-launch="tracker" data-launch-tab="patterns">Pat</button>' +
+                    '<button class="pos-micro-btn" data-launch="tracker" data-launch-tab="instruments">Ins</button>' +
+                    '<button class="pos-micro-btn" data-launch="tracker" data-launch-tab="phrases">Phr</button>' +
+                    '<button class="pos-micro-btn" data-launch="tracker" data-launch-tab="samples">Smp</button>' +
+                    '<button class="pos-micro-btn" data-launch="tracker" data-launch-tab="buses">Bus</button>' +
+                    '<button class="pos-micro-btn" data-launch="tracker" data-launch-tab="replayer">FMOD</button>' +
+                '</div>';
+            var renderCol = function (colName, catOrder) {
+                return catOrder.map(function (cat) {
+                    var items = catalog.filter(function (a) { return a.col === colName && a.category === cat; });
+                    if (!items.length) return "";
+                    return '<div class="pos-sm-cat">' + escHtml(cat) + '</div>' + items.map(function (a) {
+                        var gl = a.img ? '<img src="' + a.img + '" alt="">' : escHtml(a.glyph || "◆");
+                        var colStyle = a.accent ? (' style="color:' + a.accent + ';"') : "";
+                        return '<button class="pos-sm-item" data-launch="' + a.id + '">' +
+                            '<span class="pos-sm-glyph"' + colStyle + '>' + gl + '</span>' +
+                            '<span class="pos-sm-meta"><strong>' + escHtml(a.shortTitle) + '</strong><span class="desc">' + escHtml(a.desc || "") + '</span></span>' +
+                            '</button>' + (a.id === "tracker" ? trackerSubStrip : "");
+                    }).join("");
+                }).join("");
+            };
+            var wsQuickHtml =
+                '<div class="pos-sm-cat">Workspaces</div>' +
+                '<button class="pos-sm-item" data-ws-preset="tracker"><span class="pos-sm-glyph" style="color:var(--amber);">▦</span><span class="pos-sm-meta"><strong>PhaseTracker Studio</strong><span class="desc">PhaseTracker 2.0 + PhaseScope</span></span></button>' +
+                '<button class="pos-sm-item" data-ws-preset="tracker_synth"><span class="pos-sm-glyph" style="color:var(--cyan);">⚡</span><span class="pos-sm-meta"><strong>Tracker + Voice Synth</strong><span class="desc">PhaseEngine + PhaseTracker Split</span></span></button>' +
+                '<button class="pos-sm-item" data-ws-preset="jukebox"><span class="pos-sm-glyph" style="color:var(--mint);">▶</span><span class="pos-sm-meta"><strong>Hi-Fi Jukebox</strong><span class="desc">PhasePlayer + Scope + RTA</span></span></button>' +
+                '<button class="pos-sm-item" data-ws-preset="wavetable"><span class="pos-sm-glyph" style="color:var(--violet);">≋</span><span class="pos-sm-meta"><strong>Wavetable &amp; PatchLab</strong><span class="desc">WaveForge + PatchLab Side-by-Side</span></span></button>';
+            smLeft.innerHTML = renderCol("left", ["Core Synth", "Sequencing & Playback"]) + wsQuickHtml;
+            smRight.innerHTML = renderCol("right", ["Sound Design", "Analysis & Utility"]);
+        }
     }
 
     // ======================== Live 60fps UI & Taskbar Meter Loop ========================
@@ -1908,9 +2344,9 @@
                     var bw = Math.round(Math.min(1, val * 1.15) * (W - 4));
                     var g = vuCtx.createLinearGradient(2, 0, W - 2, 0);
                     g.addColorStop(0, "#1c8f68");
-                    g.addColorStop(0.65, "#37d775");
-                    g.addColorStop(0.88, "#ffff66");
-                    g.addColorStop(1, "#eb7c78");
+                    g.addColorStop(0.65, "#64e8a4");
+                    g.addColorStop(0.88, "#ffb443");
+                    g.addColorStop(1, "#ff6b72");
                     vuCtx.fillStyle = g;
                     vuCtx.fillRect(2, y, bw, h);
                 };
@@ -1943,7 +2379,7 @@
         requestAnimationFrame(tick);
     }
 
-    // ======================== Public PhaseOS API ========================
+    // ======================== Public PhaseOS 2.0 API ========================
     window.PhaseOS = {
         init: function () {
             try {
@@ -1970,6 +2406,7 @@
                 onClose: null
             };
 
+            populateLaunchersFromRegistry();
             setWallpaper(state.wallpaper);
             applyPhaseEngineScale(true);
             syncScaleButtons();
@@ -1991,9 +2428,18 @@
         onWindowBlur: function (mode) {
             if (mode === "stop") {
                 releaseHeldChord();
+                if (window.PhaseTrackerEngine && window.PhaseTrackerEngine.pause) {
+                    window.PhaseTrackerEngine.pause();
+                }
             }
         },
 
+        registerApp: registerApp,
+        resizeWindow: resizeWindow,
+        applyWorkspace: applyWorkspace,
+        routeDroppedFiles: routeDroppedFiles,
+        toast: showToast,
+        setNowPlaying: setNowPlaying,
         setScale: setScale,
         openApp: openCompanionApp,
         getState: function () {
@@ -2001,6 +2447,7 @@
                 scale: state.scale,
                 wallpaper: state.wallpaper,
                 focusedId: state.focusedId,
+                registeredApps: externalAppOrder.slice(),
                 openWindows: Object.keys(state.windows).filter(function (k) { return state.windows[k].open && !state.windows[k].minimized; })
             };
         }

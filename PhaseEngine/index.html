@@ -26,6 +26,7 @@
    100% Crisp Pixel-Locked PhaseEngine Virtual Window + Dynamic HiDPI Taskbar
    ========================================================================== */
 :root {
+    color-scheme: dark;
     --tb-h: clamp(36px, 4.4vh, 44px);
     --bg-deep: #060910;
     --bg-panel: #0b111c;
@@ -283,6 +284,65 @@ html, body {
     position: relative;
     overflow: auto;
     background: #070b12;
+}
+
+/* ======================== PhaseOS Hardware-Themed Scrollbars ======================== */
+#pos-desktop *,
+#pos-start-menu,
+#pos-start-menu *,
+#pos-ws-menu,
+#pos-ws-menu * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(92, 214, 255, 0.34) rgba(10, 15, 22, 0.72);
+}
+
+#pos-desktop *::-webkit-scrollbar,
+#pos-start-menu::-webkit-scrollbar,
+#pos-start-menu *::-webkit-scrollbar,
+#pos-ws-menu::-webkit-scrollbar,
+#pos-ws-menu *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+}
+
+#pos-desktop *::-webkit-scrollbar-track,
+#pos-start-menu::-webkit-scrollbar-track,
+#pos-start-menu *::-webkit-scrollbar-track,
+#pos-ws-menu::-webkit-scrollbar-track,
+#pos-ws-menu *::-webkit-scrollbar-track {
+    background: rgba(10, 15, 22, 0.72);
+    border-radius: 3px;
+}
+
+#pos-desktop *::-webkit-scrollbar-thumb,
+#pos-start-menu::-webkit-scrollbar-thumb,
+#pos-start-menu *::-webkit-scrollbar-thumb,
+#pos-ws-menu::-webkit-scrollbar-thumb,
+#pos-ws-menu *::-webkit-scrollbar-thumb {
+    background: rgba(92, 214, 255, 0.32);
+    border-radius: 3px;
+}
+
+#pos-desktop *::-webkit-scrollbar-thumb:hover,
+#pos-start-menu::-webkit-scrollbar-thumb:hover,
+#pos-start-menu *::-webkit-scrollbar-thumb:hover,
+#pos-ws-menu::-webkit-scrollbar-thumb:hover,
+#pos-ws-menu *::-webkit-scrollbar-thumb:hover {
+    background: rgba(92, 214, 255, 0.72);
+}
+
+#pos-desktop *::-webkit-scrollbar-corner,
+#pos-start-menu::-webkit-scrollbar-corner,
+#pos-start-menu *::-webkit-scrollbar-corner {
+    background: transparent;
+}
+
+#pos-desktop *::-webkit-scrollbar-button,
+#pos-start-menu::-webkit-scrollbar-button,
+#pos-start-menu *::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
 }
 
 /* ======================== PhaseEngine Crisp 1:1 Virtual Window ======================== */
@@ -964,6 +1024,7 @@ html, body {
 }
 
 	</style>
+	<link rel="stylesheet" type="text/css" href="phaseos_apps.css">
 </head>
 
 <body>
@@ -1058,20 +1119,40 @@ html, body {
 
 	<div id="pos-drag-shield"></div>
 
-	<!-- PhaseOS Start Menu -->
+	<!-- Universal PhaseOS 2.0 Drag-and-Drop Overlay -->
+	<div id="pos-drop-overlay" aria-hidden="true">
+		<div class="pos-drop-frame">
+			<h2>DROP TRACKER MODULE, VGM, MIDI, PATCH OR WAV</h2>
+			<p>Modules (.mod .xm .s3m .it .mptm .med .669 .ult .okt .umx) · Chip (.vgm .vgz .mid) · Synth (.phv .syx .opm .bti .wav)</p>
+		</div>
+	</div>
+
+	<!-- Toast Notification Stack -->
+	<div id="pos-toast-stack" aria-live="polite"></div>
+
+	<!-- Workspace Layout Presets Popover -->
+	<div id="pos-ws-menu" role="menu">
+		<div class="pos-sm-cat">Workspace Presets</div>
+		<button class="pos-ws-item" data-ws-preset="default"><strong>Default Synth</strong><span>PhaseEngine crisp 1:1 centered</span></button>
+		<button class="pos-ws-item" data-ws-preset="tracker"><strong>PhaseTracker Studio</strong><span>PhaseTracker 2.0 + Scope + SpectraView</span></button>
+		<button class="pos-ws-item" data-ws-preset="tracker_synth"><strong>Tracker + Voice Synth</strong><span>PhaseEngine Voices + PhaseTracker 2.0 split</span></button>
+		<button class="pos-ws-item" data-ws-preset="jukebox"><strong>Hi-Fi Jukebox</strong><span>PhasePlayer + Scope + SpectraView</span></button>
+		<button class="pos-ws-item" data-ws-preset="wavetable"><strong>Wavetable &amp; PatchLab</strong><span>WaveForge + 4-Corner XY PatchLab</span></button>
+		<button class="pos-ws-item" data-ws-preset="clear"><strong>All Clear</strong><span>Close companion windows</span></button>
+	</div>
+
+	<!-- PhaseOS 2.0 Categorized 2-Column Start Menu -->
 	<div id="pos-start-menu" role="menu">
 		<div class="pos-sm-header">
-			<img src="logo_light_150.png" alt="PhaseEngine">
-			<span class="pos-win-badge">PhaseOS 1.0</span>
+			<div class="pos-row" style="gap:8px;">
+				<img src="logo_light_150.png" alt="PhaseEngine">
+				<span class="pos-win-badge">PhaseOS 2.0</span>
+			</div>
+			<span style="font-size:10px;color:#8f9eab;">Drop .xm/.mod/.vgm/.phv anywhere</span>
 		</div>
-		<div class="pos-sm-list">
-			<button class="pos-sm-item" data-launch="phaseengine"><span><strong>PhaseEngine 1.0</strong></span><span class="desc">8-Op FM Synth</span></button>
-			<button class="pos-sm-item" data-launch="scope"><span><strong>PhaseScope Pro</strong></span><span class="desc">Oscilloscope &amp; X-Y</span></button>
-			<button class="pos-sm-item" data-launch="spectrum"><span><strong>SpectraView RTA</strong></span><span class="desc">64-Band + Waterfall</span></button>
-			<button class="pos-sm-item" data-launch="chords"><span><strong>Chord &amp; Scale Pad</strong></span><span class="desc">Poly Pads + MIDI Log</span></button>
-			<button class="pos-sm-item" data-launch="audio"><span><strong>Audio &amp; OS Settings</strong></span><span class="desc">Worklet / Scale / Theme</span></button>
-			<button class="pos-sm-item" data-launch="fmlab"><span><strong>FM Ratio Lab</strong></span><span class="desc">Sidebands &amp; Recipes</span></button>
-			<button class="pos-sm-item" data-launch="notes"><span><strong>PhasePad Notes</strong></span><span class="desc">Persistent Scratchpad</span></button>
+		<div class="pos-sm-grid">
+			<div id="pos-sm-col-left"></div>
+			<div id="pos-sm-col-right"></div>
 		</div>
 		<div class="pos-sm-footer">
 			<span style="font-size:10px;color:#8ca8b8;">Pixel Scale:</span>
@@ -1085,16 +1166,24 @@ html, body {
 		</div>
 	</div>
 
-	<!-- 100% Crisp Dynamic Responsive PhaseOS Taskbar -->
+	<!-- 100% Crisp Dynamic Responsive PhaseOS 2.0 Taskbar -->
 	<div id="pos-taskbar" role="toolbar" aria-label="PhaseOS Taskbar">
 		<div class="pos-tb-left">
-			<button id="pos-start-btn" title="Open PhaseOS App Launcher">
+			<button id="pos-start-btn" title="Open PhaseOS 2.0 App Launcher">
 				<img src="icon.png" alt="">
-				<span>PHASE OS</span>
+				<span class="pos-hide-sm">PHASE OS</span>
 			</button>
+			<div id="pos-tb-pinned" class="pos-tb-pinned pos-hide-md" aria-label="Pinned Apps"></div>
 			<div id="pos-task-list"></div>
 		</div>
 		<div class="pos-tb-right">
+			<button id="pos-tb-nowplaying" class="pos-tb-np pos-hide-md" hidden title="Focus Active Deck">
+				<span class="pos-led"></span>
+				<span id="pos-tb-np-txt">Playing</span>
+			</button>
+			<button id="pos-ws-btn" class="pos-tb-chip" title="Switch Workspace Layout Preset">
+				<span>⊞</span><span class="pos-hide-sm">Layout</span>
+			</button>
 			<div class="pos-tb-group pos-hide-narrow" title="PhaseEngine Virtual Window Crisp Pixel Scale">
 				<button class="pos-scale-btn" data-set-scale="1">1×</button>
 				<button class="pos-scale-btn" data-set-scale="2">2×</button>
@@ -1131,7 +1220,7 @@ html, body {
 				ctx.beginPath();
 				ctx.moveTo(0, mid); ctx.lineTo(w, mid);
 				ctx.stroke();
-				ctx.strokeStyle = "#00FFFF";
+				ctx.strokeStyle = "#5cd6ff";
 				ctx.lineWidth = 1.5;
 				ctx.beginPath();
 				var modIdx = 1.2 + Math.sin(t * 1.4) * 1.1;
@@ -1150,6 +1239,12 @@ html, body {
 	</script>
 	<script id="engine-loader" type="text/javascript" src="dmloader.js"></script>
 	<script id="phaseos-script" type="text/javascript" src="phaseos.js"></script>
+	<script id="phaseos-formats" type="text/javascript" src="phase_formats.js"></script>
+	<script id="phaseos-replayer" type="text/javascript" src="phase_replayer.js"></script>
+	<script id="phaseos-tracker-eng" type="text/javascript" src="phase_tracker_engine.js"></script>
+	<script id="phaseos-tracker-tabs" type="text/javascript" src="phase_tracker_tabs.js"></script>
+	<script id="phaseos-apps-seq" type="text/javascript" src="phase_apps_sequencer.js"></script>
+	<script id="phaseos-apps-des" type="text/javascript" src="phase_apps_design.js"></script>
 	<script id="engine-setup" type="text/javascript">
 		// Override Defold ProgressView to drive the custom PhaseEngine loader overlay
 		ProgressView.addProgress = function(canvas) {
